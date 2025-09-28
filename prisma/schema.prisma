@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  userId          String   @id @default(cuid())
+  walletAddress   String   @unique
+  username        String?  @unique
+  email           String?  @unique
+  subscriptionTier String  @default("starter")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  projects       Project[]
+  nfts           NFT[]
+  collaborationsSent   Collaboration[] @relation("CollaborationInitiator")
+  collaborationsReceived Collaboration[] @relation("CollaborationSeeker")
+
+  @@map("users")
+}
+
+model Project {
+  projectId   String   @id @default(cuid())
+  userId      String
+  projectName String
+  prompt      String
+  templateId  String?
+  assets      Json?    // Store asset URLs and metadata
+  status      String   @default("pending") // pending, processing, completed, failed
+  videoUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user         User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  nfts         NFT[]
+
+  @@map("projects")
+}
+
+model NFT {
+  nftId         String   @id @default(cuid())
+  projectId     String
+  creatorUserId String
+  collectionName String
+  tokenUri      String
+  contractAddress String
+  tokenId       String   @unique
+  price         Float?
+  supply        Int      @default(1)
+  createdAt     DateTime @default(now())
+
+  // Relations
+  project       Project  @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+  creator       User     @relation(fields: [creatorUserId], references: [userId], onDelete: Cascade)
+
+  @@map("nfts")
+}
+
+model MediaAsset {
+  assetId   String   @id @default(cuid())
+  type      String   // video, image, audio
+  url       String
+  tags      String[] // Array of tags for search
+  license   String   @default("royalty-free")
+  createdAt DateTime @default(now())
+
+  @@map("media_assets")
+}
+
+model Collaboration {
+  collaborationId String   @id @default(cuid())
+  offeringUserId  String
+  seekingUserId   String
+  description     String
+  status          String   @default("pending") // pending, accepted, rejected, completed
+  createdAt       DateTime @default(now())
+
+  // Relations
+  offeringUser    User     @relation("CollaborationInitiator", fields: [offeringUserId], references: [userId])
+  seekingUser     User     @relation("CollaborationSeeker", fields: [seekingUserId], references: [userId])
+
+  @@map("collaborations")
+}
+
